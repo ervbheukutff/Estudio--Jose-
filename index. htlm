@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Estudio Jose - HyperDev</title>
+  <style>
+    body { background: #0a0a0a; color: white; font-family: Arial; text-align: center; padding: 20px; }
+    h1 { color: #1DB954; }
+    .box { background: #1a1a1a; padding: 20px; margin: 15px; border-radius: 15px; }
+    button { padding: 12px 25px; margin: 5px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; }
+    .record { background: red; color: white; }
+    .stop { background: #555; color: white; }
+    .master { background: #1DB954; color: black; }
+    input { padding: 10px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>🎙️ ESTUDIO JOSE</h1>
+
+  <!-- 1. MIC DE GRABACIÓN -->
+  <div class="box">
+    <h2>1. Micrófono Estudio</h2>
+    <button class="record" id="record">Grabar</button>
+    <button class="stop" id="stop" disabled>Parar</button>
+    <button class="stop" id="download" disabled>Descargar WAV</button>
+  </div>
+
+  <!-- 2. MASTERIZADORA -->
+  <div class="box">
+    <h2>2. Masterizadora Reguetón</h2>
+    <input type="file" id="file" accept="audio/*">
+    <br>
+    <button class="master" id="master">Masterizar y Reproducir</button>
+    <p style="font-size:12px;">*Sube el WAV de arriba para masterizarlo</p>
+  </div>
+
+  <script>
+    // --- MIC ---
+    let recorder, audioChunks = [], audioURL;
+    record.onclick = async () => {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = e => audioChunks.push(e.data);
+      recorder.onstop = () => {
+        const blob = new Blob(audioChunks, { type: 'audio/wav' });
+        audioURL = URL.createObjectURL(blob);
+        download.disabled = false;
+      };
+      recorder.start();
+      record.disabled = true; stop.disabled = false;
+    };
+    stop.onclick = () => { recorder.stop(); stop.disabled = true; record.disabled = false; };
+    download.onclick = () => {
+      const a = document.createElement('a');
+      a.href = audioURL; a.download = 'Take_Jose.wav'; a.click();
+    };
+
+    // --- MASTER ---
+    let audioContext, masterBuffer;
+    file.onchange = async (e) => {
+      const file = e.target.files[0];
+      audioContext = new AudioContext();
+      const arrayBuffer = await file.arrayBuffer();
+      masterBuffer = await audioContext.decodeAudioData(arrayBuffer);
+    };
+    master.onclick = () => {
+      if(!masterBuffer) return alert("Sube un audio primero");
+      const source = audioContext.createBufferSource(); source.buffer = masterBuffer;
+      const eqLow = audioContext.createBiquadFilter(); eqLow.type = "lowshelf"; eqLow.frequency.value = 100; eqLow.gain.value = 5;
+      const eqHigh = audioContext.createBiquadFilter(); eqHigh.type = "highshelf"; eqHigh.frequency.value = 8000; eqHigh.gain.value = 4;
+      const comp = audioContext.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5;
+      source.connect(eqLow).connect(eqHigh).connect(comp).connect(audioContext.destination);
+      source.start(); alert("Sonando masterizado! 🔥");
+    };
+  </script>
+</body>
+</html>
